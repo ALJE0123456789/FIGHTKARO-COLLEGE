@@ -58,6 +58,7 @@ h2 { font-size: clamp(18px, 4vmin, 38px); color: var(--gold); letter-spacing: 2p
 .btn.purple { background: linear-gradient(#b072cc, #7d3c98); }
 .btn.teal { background: linear-gradient(#2fd1b4, #148f77); }
 .btn.gold { background: linear-gradient(#f7d046, #c99700); color: #2b2100; text-shadow: none; }
+.btn.google { background: linear-gradient(#ffffff, #e6e9ee); color: #222; text-shadow: none; display: inline-flex; align-items: center; gap: .6em; }
 .btn.gray { background: linear-gradient(#6c7a89, #4a5560); }
 .btn.big { font-size: clamp(15px, 3.1vmin, 26px); padding: .75em 1.6em; }
 .btn.small { font-size: clamp(11px, 1.9vmin, 15px); padding: .5em .9em; border-radius: 10px; }
@@ -272,3 +273,5 @@ body.touch #touch { display: block; } body.touch #hud-hints { display: none; }
     .menu-buttons .btn.big { padding: .5em 1.2em; } .infocard { min-height: 40px; }
     .hero { display: none; }
 }
+
+#login-status { min-height: 1.3em; max-width: min(90vw, 560px); text-align: center; font-weight: 700; }

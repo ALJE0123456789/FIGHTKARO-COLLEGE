@@ -7,13 +7,16 @@
    ============================================================ */
 
 /* ===================== 0. CONFIG & DATA ===================== */
+/* >>> PASTE YOUR NEW FIREBASE WEB-APP CONFIG HERE (Firebase console > Project settings > General > Your apps > Web app) <<<
+   projectId / authDomain below are for project "fightkaro-3d"; replace the three PASTE_ values (and double-check the rest). */
 const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyBpDuYfiZkzEakFX6sI53N9MYSW6iZClQg",
-    authDomain: "fightkaro-leaderboard.firebaseapp.com",
-    projectId: "fightkaro-leaderboard",
-    storageBucket: "fightkaro-leaderboard.firebasestorage.app",
-    messagingSenderId: "197264905391",
-    appId: "1:197264905391:web:3d86d64f6472476272305a"
+    apiKey: "AIzaSyAhYOp6dICf6kkQSz1MRsVawsroyV3xq1M",
+    authDomain: "fightkaro-3d.firebaseapp.com",
+    projectId: "fightkaro-3d",
+    storageBucket: "fightkaro-3d.firebasestorage.app",
+    messagingSenderId: "401607610626",
+    appId: "1:401607610626:web:72c7b58533eb2c1e88b21b",
+    measurementId: "G-FDL8BJQTZD"
 };
 const ASSET = 'assets/';
 const STAGE_W = 11, GRAVITY = 34, JUMP_V = 14.5, WALK = 6.2, DASH_SPEED = 17, DASH_TIME = 0.2;
@@ -174,18 +177,22 @@ function flashScreen(color, dur, peak) {
 }
 
 /* ===================== 2. PROFILE (Firebase) ===================== */
-let db = null;
+let db = null, auth = null;
+const FIREBASE_CONFIGURED = !/PASTE_/.test(JSON.stringify(FIREBASE_CONFIG));
 try {
-    if (window.firebase && firebase.firestore) {
+    if (FIREBASE_CONFIGURED && window.firebase && firebase.firestore) {
         if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-        db = firebase.firestore();
+        db = firebase.firestore(); if (firebase.auth) auth = firebase.auth();
     }
 } catch (e) { console.warn('Firebase init failed — offline mode', e); }
 const inc = (n) => (db && window.firebase ? firebase.firestore.FieldValue.increment(n) : n);
-let currentUser = null;
+let currentUser = null;   // display name (from Google)
+let currentUid = null;    // Firebase Auth uid = Firestore document id (null = offline guest)
+const pkey = () => 'fk_profile_' + (currentUid || 'guest');
+const equipKey = (k) => 'fk_equip_' + (currentUid || 'guest') + '_' + k;
 const profile = { coins: 0, wins: 0, tournament_wins: 0, unlocked: {}, upg: { speed: 0, special: 0, hp: 0, rage: 0 }, prog: {}, claimed: {}, lastDaily: '' };
 
-const userRef = () => (db && currentUser ? db.collection('users').doc(currentUser) : null);
+const userRef = () => (db && currentUid ? db.collection('users').doc(currentUid) : null);
 function userWrite(fields) {
     const ref = userRef(); saveLocal();
     if (!ref) return Promise.resolve();
@@ -198,7 +205,7 @@ function flatProfile() {
     MISSIONS.forEach((m) => { f['prog_' + m.id] = profile.prog[m.id] || 0; f['claimed_' + m.id] = !!profile.claimed[m.id]; });
     return f;
 }
-function saveLocal() { if (currentUser) lsSet('fk_profile_' + currentUser, JSON.stringify(flatProfile())); }
+function saveLocal() { if (currentUser) lsSet(pkey(), JSON.stringify(flatProfile())); }
 function applyProfile(d) {
     d = d || {};
     profile.coins = +d.coins || 0; profile.wins = +d.wins || 0; profile.tournament_wins = +d.tournament_wins || 0; profile.lastDaily = d.lastDaily || '';
@@ -219,9 +226,10 @@ async function loadProfile() {
             const doc = await ref.get();
             if (doc.exists) data = doc.data();
             else { await ref.set({ username: currentUser, coins: 0, wins: 0 }, { merge: true }); data = {}; }
+            if (data && data.username !== undefined && data.username !== currentUser) ref.set({ username: currentUser }, { merge: true }).catch(() => {});
         } catch (e) { console.warn('Profile load failed', e); toast('Offline mode: progress will not sync', 'warn'); }
     }
-    if (!data) { try { data = JSON.parse(lsGet('fk_profile_' + currentUser) || '{}'); } catch (e) { data = {}; } }
+    if (!data) { try { data = JSON.parse(lsGet(pkey()) || '{}'); } catch (e) { data = {}; } }
     applyProfile(data); saveLocal();
     const today = todayStr();
     if (profile.lastDaily !== today) {
@@ -253,7 +261,7 @@ function claimMission(id) {
     if (!m || profile.claimed[id] || (profile.prog[id] || 0) < m.target) return false;
     profile.claimed[id] = true; addCoins(m.reward, { ['claimed_' + id]: true }); return true;
 }
-const equippedPrem = (key) => !!profile.unlocked[key] && lsGet('fk_equip_' + key) === '1';
+const equippedPrem = (key) => !!profile.unlocked[key] && lsGet(equipKey(key)) === '1';
 
 /* ===================== 3. AUDIO ===================== */
 const Sfx = (() => {
@@ -1389,7 +1397,7 @@ const G = {
         if (champion) { profile.tournament_wins++; fields.tournament_wins = inc(1); track('tour_win'); }
         userWrite(fields);
         const wc = (w === 1 ? this.f1 : this.f2).key;
-        if (db) {
+        if (db && currentUid) {
             if (!this.online) db.collection('leaderboard_ai').doc(wc).set({ wins: inc(1) }, { merge: true }).catch(() => {});
             else if (won) db.collection('leaderboard_online').doc(wc).set({ wins: inc(1) }, { merge: true }).catch(() => {});
         }
@@ -1757,18 +1765,18 @@ const Costume = {
     confirm() {
         const key = this.key, c = CHARS[key], owned = !!profile.unlocked[key];
         if (this.opp) { Select.oppPrem = this.choice === 'new'; Select.resume(); return; }
-        if (this.choice === 'def') { lsSet('fk_equip_' + key, '0'); Select.resume(); return; }
+        if (this.choice === 'def') { lsSet(equipKey(key), '0'); Select.resume(); return; }
         if (!owned) {
             if (profile.coins < c.costume.price) {
                 toast('Not enough coins! You need 🪙 ' + c.costume.price, 'bad'); const el = $('#cos-new'); el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); return;
             }
             confirmBox('Buy "' + c.costume.name + '" for 🪙 ' + c.costume.price + '?\n' + c.costume.boost, () => {
-                if (buyCostume(key)) { lsSet('fk_equip_' + key, '1'); toast('🎉 Unlocked ' + c.costume.name + '!', 'good'); flashScreen('#ffd700', 0.7, 0.5); Sfx.play('sfx_win', 0.5); this.render(); }
+                if (buyCostume(key)) { lsSet(equipKey(key), '1'); toast('🎉 Unlocked ' + c.costume.name + '!', 'good'); flashScreen('#ffd700', 0.7, 0.5); Sfx.play('sfx_win', 0.5); this.render(); }
                 else toast('Purchase failed', 'bad');
             });
             return;
         }
-        lsSet('fk_equip_' + key, '1'); Select.resume();
+        lsSet(equipKey(key), '1'); Select.resume();
     }
 };
 
@@ -1805,6 +1813,7 @@ const Board = {
         this.tab = t; $$('#scr-leader .tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
         const box = $('#lead-table'); box.textContent = ''; box.appendChild(h('div', 'empty', 'Loading...'));
         if (!db) { box.textContent = ''; box.appendChild(h('div', 'empty', 'Leaderboards need an internet connection.')); return; }
+        if (!currentUid && (t === 'users' || t === 'tour')) { box.textContent = ''; box.appendChild(h('div', 'empty', 'Sign in with Google to see the player rankings.')); return; }
         try {
             let rows = []; const head = ['RANK', t === 'online' || t === 'ai' ? 'FIGHTER' : 'PLAYER', t === 'tour' ? 'TITLES' : 'WINS'];
             if (t === 'online' || t === 'ai') {
@@ -1813,7 +1822,7 @@ const Board = {
                 rows = CHAR_KEYS.map((k) => ({ name: CHARS[k].name, v: m[k] || 0, color: CHARS[k].css })).sort((a, b) => b.v - a.v);
             } else {
                 const f = t === 'users' ? 'wins' : 'tournament_wins', snap = await db.collection('users').orderBy(f, 'desc').limit(20).get();
-                snap.forEach((d) => { const x = d.data(), v = +x[f] || 0; if (v > 0) rows.push({ name: x.username || d.id, v }); });
+                snap.forEach((d) => { const x = d.data(), v = +x[f] || 0; if (v > 0) rows.push({ name: x.username || 'PLAYER', v, me: d.id === currentUid }); });
             }
             if (this.tab !== t) return;
             box.textContent = '';
@@ -1821,7 +1830,7 @@ const Board = {
             if (!rows.length) box.appendChild(h('div', 'empty', 'No champions yet — be the first! 🏆'));
             rows.forEach((r, i) => {
                 const row = h('div', 'trow'); row.appendChild(h('div', '', ['🥇', '🥈', '🥉'][i] || '#' + (i + 1)));
-                const n = h('div', '', r.name); if (r.color) n.style.color = r.color; if (r.name === currentUser) n.style.color = 'var(--gold)'; row.append(n, h('div', 'w', String(r.v))); box.appendChild(row);
+                const n = h('div', '', r.name); if (r.color) n.style.color = r.color; if (r.me) n.style.color = 'var(--gold)'; row.append(n, h('div', 'w', String(r.v))); box.appendChild(row);
             });
         } catch (e) { console.warn('Leaderboard failed', e); if (this.tab === t) { box.textContent = ''; box.appendChild(h('div', 'empty', 'Could not load the leaderboard. Check your connection / Firestore rules.')); } }
     }
@@ -1933,19 +1942,53 @@ const Result = {
 /* ===================== 14. LOGIN, BINDINGS, LOOP, BOOT ===================== */
 let pendingRoom = null;
 const cleanName = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
-async function doLogin(name) {
-    currentUser = name; lsSet('fk_user', name); const b = $('#btn-login'); b.disabled = true;
-    try { await Promise.race([loadProfile(), new Promise((r) => setTimeout(r, 7000))]); } catch (e) { console.warn(e); }
-    b.disabled = false; refreshCoins();
-    if (pendingRoom) { const c = pendingRoom; pendingRoom = null; Lobby.enter(); $('#lob-input').value = c; Net.join(c); } else Menu.enter();
+let sessionBusy = false;
+const setLoginStatus = (t, bad) => { const e = $('#login-status'); if (e) { e.textContent = t || ''; e.style.color = bad ? '#ff7b6b' : ''; } };
+const setLoginBusy = (b) => ['#btn-google', '#btn-guest'].forEach((q) => { const e = $(q); if (e) e.disabled = !!b; });
+function displayNameFor(user) {
+    if (!user) return 'GUEST';
+    const first = String(user.displayName || (user.email || '').split('@')[0] || '').trim().split(/\s+/)[0], n = cleanName(first);
+    return n.length >= 2 ? n : 'PLAYER_' + String(user.uid || 'XXX').slice(0, 3).toUpperCase();
 }
-function submitLogin() {
-    let n = cleanName($('#login-name').value);
-    if (n.length < 2) { n = 'GUEST_' + rndi(100, 999); toast('Name too short — playing as ' + n, 'warn'); }
-    doLogin(n);
+async function startSession(user) {
+    if (sessionBusy || (user && currentUid === user.uid)) return;
+    sessionBusy = true; setLoginBusy(true); setLoginStatus('Loading your profile...');
+    currentUid = user ? user.uid : null; currentUser = displayNameFor(user);
+    try { await Promise.race([loadProfile(), new Promise((r) => setTimeout(r, 8000))]); } catch (e) { console.warn(e); }
+    sessionBusy = false; setLoginBusy(false); setLoginStatus(''); refreshCoins();
+    if (pendingRoom) { const c = pendingRoom; pendingRoom = null; try { sessionStorage.removeItem('fk_room'); } catch (e) { /* ignore */ } Lobby.enter(); $('#lob-input').value = c; Net.join(c); } else Menu.enter();
+}
+function authError(e) {
+    const c = e && e.code; setLoginBusy(false);
+    if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') { setLoginStatus(''); return; }
+    const msg = {
+        'auth/unauthorized-domain': 'This website is not authorised yet. In Firebase > Authentication > Settings > Authorized domains, add: ' + location.hostname,
+        'auth/operation-not-allowed': 'Google sign-in is not enabled. In Firebase > Authentication > Sign-in method, enable Google.',
+        'auth/network-request-failed': 'Network error. Check your internet and try again.',
+        'auth/invalid-api-key': 'Invalid Firebase API key. Re-check FIREBASE_CONFIG in game.js.'
+    }[c] || ('Sign-in failed' + (c ? ' (' + c + ')' : '') + '. Try again.');
+    setLoginStatus(msg, true);
+}
+async function googleSignIn() {
+    if (!auth) { setLoginStatus(FIREBASE_CONFIGURED ? 'Google sign-in could not load. Check your internet and reload the page.' : 'Firebase is not configured yet: paste your new config into FIREBASE_CONFIG in game.js.', true); return; }
+    setLoginBusy(true); setLoginStatus('Opening Google sign-in...');
+    const provider = new firebase.auth.GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
+    try { await auth.signInWithPopup(provider); }
+    catch (e) {
+        const c = e && e.code;
+        if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') { try { await auth.signInWithRedirect(provider); return; } catch (e2) { authError(e2); return; } }
+        authError(e);
+    }
+}
+function guestPlay() { startSession(null); }
+function initAuth() {
+    if (!auth) { setLoginStatus(FIREBASE_CONFIGURED ? '' : '⚠ Firebase is not configured yet (see FIREBASE_CONFIG in game.js). You can still play offline as a guest.', !FIREBASE_CONFIGURED); return; }
+    auth.getRedirectResult().catch(authError);
+    auth.onAuthStateChanged((u) => { if (u) startSession(u); });
 }
 function logout() {
-    lsDel('fk_user'); currentUser = null; applyProfile({}); profile.lastDaily = ''; $('#login-name').value = ''; refreshCoins(); Net.close(); Screens.show('login');
+    Net.close(); currentUid = null; currentUser = null; applyProfile({}); profile.lastDaily = ''; refreshCoins(); setLoginBusy(false); setLoginStatus(''); Screens.show('login');
+    if (auth) auth.signOut().catch(() => {});
 }
 function toggleFS() {
     try {
@@ -1956,7 +1999,7 @@ function toggleFS() {
 }
 function bindUI() {
     const on = (id, fn) => { const e = $(id); if (e) e.addEventListener('click', fn); };
-    on('#btn-login', submitLogin); $('#login-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLogin(); });
+    on('#btn-google', googleSignIn); on('#btn-guest', guestPlay);
     on('#m-ai', () => Select.enter('ai')); on('#m-tour', () => Select.enter('tournament')); on('#m-online', () => Lobby.enter());
     on('#m-missions', () => Missions.enter()); on('#m-shop', () => Shop.enter()); on('#m-board', () => Board.enter());
     on('#m-logout', () => confirmBox('Log out of ' + currentUser + '?', logout));
@@ -2006,12 +2049,12 @@ async function boot() {
     document.body.classList.toggle('touch', IS_TOUCH);
     Sfx.init(); Sfx.setMuted(Sfx.muted); Input.init(); bindUI();
     $('#t-quality').textContent = '⚙ ' + (Quality.low ? 'LOW' : 'HIGH');
-    const rp = normCode(new URLSearchParams(location.search).get('room') || ''); if (validCode(rp)) { pendingRoom = rp; try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } }
+    let rp = normCode(new URLSearchParams(location.search).get('room') || ''); if (!validCode(rp)) { try { rp = sessionStorage.getItem('fk_room') || ''; } catch (e) { rp = ''; } }
+    if (validCode(rp)) { pendingRoom = rp; try { sessionStorage.setItem('fk_room', rp); history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } }
     await loadTextures(); Showroom.init(); Screens.show('login');
     requestAnimationFrame(loop);
     const L = $('#loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 800); }
-    const saved = cleanName(lsGet('fk_user')); if (saved.length >= 2) doLogin(saved); else $('#login-name').focus();
-    if (pendingRoom && saved.length < 2) toast('Log in to join your friend\'s room 🎮', 'good');
+    initAuth(); if (pendingRoom) toast('Sign in to join your friend\'s room 🎮', 'good');
 }
 
 window.FK = { G, Cam, Fighter, Select, Costume, Menu, Tour, Net, net, Online, Result, Showroom, Hud, Screens, Board, Missions, Shop, Lobby, Diff, profile, CHARS, SPECIALS, buildFighterModel, buildStage, FX, GL, boot, loop };
