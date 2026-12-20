@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0b14">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>FIGHT KARO 3D — College Edition</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <canvas id="gl"></canvas>
+
+    <!-- Top-right tools -->
+    <div id="tools">
+        <button id="t-sound" title="Sound">🔊</button>
+        <button id="t-quality" title="Graphics quality">⚙ HIGH</button>
+        <button id="t-fs" title="Fullscreen">⛶</button>
+    </div>
+
+    <div id="ui">
+
+        <!-- LOGIN -->
+        <section id="scr-login" class="screen center">
+            <h1 class="logo">FIGHT KARO <span>3D</span></h1>
+            <h2>ENTER YOUR FIGHTER NAME</h2>
+            <input id="login-name" type="text" maxlength="12" placeholder="Type your name..." autocomplete="off" autocapitalize="characters">
+            <button id="btn-login" class="btn green big">CONTINUE</button>
+            <p class="hint">Your name saves your coins, costumes, upgrades &amp; rank.</p>
+        </section>
+
+        <!-- MAIN MENU -->
+        <section id="scr-menu" class="screen">
+            <div class="userbar">
+                <div id="menu-user">👤 GUEST</div>
+                <div id="menu-coins">🪙 0</div>
+                <div id="menu-wins">🏆 0 wins</div>
+            </div>
+            <div id="hero-l" class="hero"></div>
+            <div id="hero-r" class="hero"></div>
+            <div class="menu-center">
+                <h1 class="logo">FIGHT KARO <span>3D</span></h1>
+                <div class="sub">COLLEGE EDITION</div>
+                <div class="menu-buttons">
+                    <button id="m-ai" class="btn green big">⚔️ PLAY WITH COMPUTER</button>
+                    <button id="m-tour" class="btn orange big">👑 TOURNAMENT</button>
+                    <button id="m-online" class="btn blue big">🌐 ONLINE PVP</button>
+                    <div class="row">
+                        <button id="m-missions" class="btn purple">📜 MISSIONS<i id="m-dot" class="dot hidden"></i></button>
+                        <button id="m-shop" class="btn teal">💪 UPGRADES</button>
+                        <button id="m-board" class="btn gold">🏆 HALL OF FAME</button>
+                    </div>
+                </div>
+            </div>
+            <button id="m-logout" class="btn red small corner-br">🚪 LOGOUT</button>
+        </section>
+
+        <!-- ONLINE LOBBY -->
+        <section id="scr-lobby" class="screen center">
+            <button id="lob-back" class="btn red small corner-tl">⬅ BACK</button>
+            <h2>ONLINE MULTIPLAYER</h2>
+            <button id="lob-host" class="btn green big">HOST A GAME</button>
+            <div id="lob-room" class="roombox hidden">
+                <div class="code" id="lob-code">FIGHT-XXXXX</div>
+                <div class="row">
+                    <button id="lob-copy" class="btn small gray">📋 COPY CODE</button>
+                    <button id="lob-share" class="btn small blue">🔗 SHARE LINK</button>
+                </div>
+            </div>
+            <div class="or">— OR JOIN A FRIEND —</div>
+            <div class="row">
+                <input id="lob-input" type="text" placeholder="FIGHT-XXXXX" maxlength="14" autocomplete="off" autocapitalize="characters">
+                <button id="lob-join" class="btn blue big">JOIN</button>
+            </div>
+            <div id="lob-status" class="status"></div>
+        </section>
+
+        <!-- CHARACTER SELECT -->
+        <section id="scr-select" class="screen">
+            <button id="sel-back" class="btn red small corner-tl">⬅ BACK</button>
+            <div class="coinpill coin-val" id="sel-coins">🪙 0</div>
+            <h2 id="sel-title">SELECT FIGHTERS</h2>
+            <div class="slots">
+                <div class="slot p1" id="slot1">
+                    <div class="slot-label" id="slot1-label">P1: PICKING...</div>
+                    <div class="slot-sub" id="slot1-sub"></div>
+                    <div class="stage-box" id="box1"></div>
+                </div>
+                <div class="vs">VS</div>
+                <div class="slot p2" id="slot2">
+                    <div class="slot-label" id="slot2-label">P2: WAITING...</div>
+                    <div class="slot-sub" id="slot2-sub"></div>
+                    <div class="stage-box" id="box2"></div>
+                </div>
+            </div>
+            <div id="sel-info" class="infocard"></div>
+            <div id="sel-grid" class="char-grid"></div>
+            <div class="sel-actions">
+                <button id="sel-costume" class="btn purple">👕 COSTUMES</button>
+                <button id="sel-go" class="btn green big hidden">CONTINUE</button>
+            </div>
+        </section>
+
+        <!-- COSTUME SELECT -->
+        <section id="scr-costume" class="screen">
+            <button id="cos-back" class="btn red small corner-tl">⬅ BACK</button>
+            <div class="coinpill coin-val" id="cos-coins">🪙 0</div>
+            <h2 id="cos-title">SELECT COSTUME</h2>
+            <div class="cos-cards">
+                <div class="cos-card" id="cos-def">
+                    <h3>DEFAULT</h3>
+                    <div class="boost" style="visibility:hidden">—</div>
+                    <div class="stage-box" id="cos-box-def"></div>
+                    <div class="cos-meta" id="cos-def-meta"></div>
+                </div>
+                <div class="cos-card" id="cos-new">
+                    <h3 id="cos-new-name">COSTUME</h3>
+                    <div class="boost" id="cos-new-boost"></div>
+                    <div class="stage-box" id="cos-box-new"></div>
+                    <div class="lockover" id="cos-lock">🔒</div>
+                    <img id="cos-art" class="cos-art hidden" alt="">
+                    <div class="cos-meta" id="cos-new-meta"></div>
+                </div>
+            </div>
+            <button id="cos-confirm" class="btn green big">CONFIRM</button>
+        </section>
+
+        <!-- DIFFICULTY -->
+        <section id="scr-diff" class="screen center">
+            <button id="diff-back" class="btn red small corner-tl">⬅ BACK</button>
+            <h2>SELECT DIFFICULTY</h2>
+            <div class="row">
+                <button class="btn green big" data-diff="Easy">EASY</button>
+                <button class="btn orange big" data-diff="Normal">NORMAL</button>
+                <button class="btn red big" data-diff="Hard">HARD</button>
+            </div>
+            <p id="diff-note"></p>
+        </section>
+
+        <!-- LEADERBOARD -->
+        <section id="scr-leader" class="screen">
+            <button id="lead-back" class="btn red small corner-tl">⬅ BACK</button>
+            <h2>🏆 HALL OF FAME 🏆</h2>
+            <div class="tabs">
+                <button class="btn small blue tab on" data-tab="online">🌐 ONLINE PVP</button>
+                <button class="btn small orange tab" data-tab="ai">🤖 VS COMPUTER</button>
+                <button class="btn small gold tab" data-tab="users">👤 TOP PLAYERS</button>
+                <button class="btn small purple tab" data-tab="tour">👑 TOURNAMENT</button>
+            </div>
+            <div class="table" id="lead-table"></div>
+        </section>
+
+        <!-- MISSIONS -->
+        <section id="scr-missions" class="screen">
+            <button id="mis-back" class="btn red small corner-tl">⬅ BACK</button>
+            <div class="coinpill coin-val" id="mis-coins">🪙 0</div>
+            <h2>📜 MISSIONS</h2>
+            <div class="list" id="mis-list"></div>
+        </section>
+
+        <!-- UPGRADES SHOP -->
+        <section id="scr-shop" class="screen">
+            <button id="shop-back" class="btn red small corner-tl">⬅ BACK</button>
+            <div class="coinpill coin-val" id="shop-coins">🪙 0</div>
+            <h2>💪 UPGRADES</h2>
+            <p class="hint">Permanent upgrades for Computer &amp; Tournament modes. (Disabled in Online PvP to keep it fair.)</p>
+            <div class="list" id="shop-list"></div>
+        </section>
+
+        <!-- HUD -->
+        <section id="scr-hud" class="screen">
+            <div class="hud-top">
+                <div class="hud-side p1">
+                    <div class="hud-name" id="hud-n1">P1</div>
+                    <div class="hp"><div class="hp-trail" id="hp1t"></div><div class="hp-fill" id="hp1"></div></div>
+                    <div class="rage" id="rg1w"><i id="rg1"></i></div>
+                    <div class="sp-ready" id="sp1"></div>
+                    <div class="pips rounds" id="pips1"></div>
+                </div>
+                <div class="hud-center">
+                    <div id="hud-timer">60</div>
+                    <div id="hud-round">ROUND 1</div>
+                    <div id="hud-mode"></div>
+                </div>
+                <div class="hud-side p2">
+                    <div class="hud-name" id="hud-n2">P2</div>
+                    <div class="hp"><div class="hp-trail" id="hp2t"></div><div class="hp-fill" id="hp2"></div></div>
+                    <div class="rage" id="rg2w"><i id="rg2"></i></div>
+                    <div class="sp-ready" id="sp2"></div>
+                    <div class="pips rounds" id="pips2"></div>
+                </div>
+            </div>
+            <button id="btn-pause" class="btn small orange" style="pointer-events:auto">⏸ PAUSE</button>
+            <div id="banner"></div>
+            <div id="banner-sub"></div>
+            <div class="combo" id="combo1"></div>
+            <div class="combo" id="combo2"></div>
+            <div id="emotes">
+                <button data-e="😂">😂</button><button data-e="🔥">🔥</button><button data-e="💀">💀</button><button data-e="GG">GG</button>
+            </div>
+            <div id="hud-hints">A/D or ←/→ move • W/↑/Space jump • S/↓ block • J punch • K kick • F special • L/Shift dash (or double-tap) • 1-4 emotes • P pause</div>
+            <div id="touch">
+                <div class="tz left">
+                    <button class="tb" data-act="jump">▲</button>
+                    <button class="tb" data-act="dash">💨</button>
+                    <button class="tb" data-act="left">◀</button>
+                    <button class="tb" data-act="right">▶</button>
+                </div>
+                <div class="tz right">
+                    <button class="tb" data-act="special">SPECIAL</button>
+                    <button class="tb" data-act="block">BLOCK</button>
+                    <button class="tb" data-act="punch">PUNCH</button>
+                    <button class="tb" data-act="kick">KICK</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAUSE (overlay) -->
+        <section id="scr-pause" class="screen center overlay">
+            <h1 class="logo">PAUSED</h1>
+            <p class="hint" id="pause-note"></p>
+            <button id="p-resume" class="btn green big">▶ RESUME</button>
+            <button id="p-sound" class="btn gray big">🔊 SOUND ON</button>
+            <button id="p-leave" class="btn red big">LEAVE GAME</button>
+        </section>
+
+        <!-- RESULT (overlay) -->
+        <section id="scr-result" class="screen center overlay">
+            <div class="result-card">
+                <div id="res-title">YOU WIN!</div>
+                <div id="res-score"></div>
+                <div id="res-win" class="funny win"></div>
+                <div id="res-lose" class="funny lose"></div>
+                <ul id="res-coins"></ul>
+                <div class="row">
+                    <button id="res-primary" class="btn green">REPLAY</button>
+                    <button id="res-change" class="btn orange">CHANGE CHARACTERS</button>
+                    <button id="res-share" class="btn blue">📤 SHARE RESULT</button>
+                    <button id="res-menu" class="btn red">MENU</button>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <div id="flash"></div>
+    <div id="toasts"></div>
+
+    <div id="modal" class="hidden">
+        <div class="modal-box">
+            <div id="modal-text"></div>
+            <div class="row">
+                <button id="modal-no" class="btn red">CANCEL</button>
+                <button id="modal-yes" class="btn green">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="rotate-warning">
+        <h1>🔄 Rotate Your Phone</h1>
+        <p>FIGHT KARO 3D is best played in landscape mode.</p>
+    </div>
+
+    <div id="loading">
+        <h1 class="logo">FIGHT KARO <span>3D</span></h1>
+        <div class="spinner"></div>
+        <div class="hint">Loading fighters...</div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
